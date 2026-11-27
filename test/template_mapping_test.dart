@@ -64,17 +64,25 @@ DatasetPage _page() => DatasetPage(
         role: 'dimension',
       ),
       FieldInfo(
+        name: 'profit',
+        label: 'Profit',
+        type: 'float',
+        role: 'measure',
+        unit: 'EUR',
+      ),
+      FieldInfo(
         name: 'sales',
         label: 'Sales',
         type: 'integer',
         role: 'measure',
+        unit: 'USD',
       ),
     ],
     filters: const [],
   ),
   rows: const [
-    {'region': 'North', 'month': 'Jan', 'sales': 12},
-    {'region': 'South', 'month': 'Feb', 'sales': 18},
+    {'region': 'North', 'month': 'Jan', 'profit': 100.0, 'sales': 12},
+    {'region': 'South', 'month': 'Feb', 'profit': 200.0, 'sales': 18},
   ],
   offset: 0,
   limit: 10,
@@ -115,6 +123,20 @@ void main() {
     );
     expect(chart.x.name, 'month');
     expect(chart.measure.name, 'sales');
+    expect(
+      ChartFrame.axisTitlesFor(
+        page,
+        dimensionName: 'month',
+        measureName: 'sales',
+      ),
+      ('Month', 'Sales (USD)'),
+    );
+    expect(find.text('Month'), findsOneWidget);
+    expect(find.text('Sales (USD)'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(ChartFrame)).label,
+      startsWith('Sales, 2 rows, Sales from 12 USD to 18 USD'),
+    );
   });
 
   testWidgets('template frame preserves explicit offline state', (

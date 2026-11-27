@@ -401,6 +401,8 @@ class VisualChooser {
       title: title,
       subtitle: subtitle,
       snapshotDate: snapshotDate,
+      axisDimensionName: mappedDimensions.firstOrNull,
+      axisMeasureName: mappedMeasures.firstOrNull,
       showAxisTitles: showAxisTitles,
       onSeeAll: onSeeAll,
       onRetry: onRetry,
