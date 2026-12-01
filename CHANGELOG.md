@@ -27,6 +27,7 @@
 - *(charts)* Propagate host locale through catalog labels and repaint
 - *(charts)* Integrate reviewed host locale formatting and repaint (#4)
 - Bundle font license copies in package archive
+- *(reports_view)* Preserve configured visual bindings
 
 ### 📚 Documentation
 
@@ -34,6 +35,8 @@
 - *(changelog)* Record responsive chart header correction
 - *(changelog)* Record category label correction
 - *(changelog)* Record reviewed embedded locale fixes
+- *(changelog)* Record reviewed package release preparation
+- *(reports_view)* Record mapped frame metadata
 
 ### 🎨 Styling
 
