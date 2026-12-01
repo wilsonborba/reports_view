@@ -28,6 +28,7 @@
 - *(charts)* Integrate reviewed host locale formatting and repaint (#4)
 - Bundle font license copies in package archive
 - *(reports_view)* Preserve configured visual bindings
+- *(reports_view)* Preserve host chart body contracts
 
 ### 📚 Documentation
 
