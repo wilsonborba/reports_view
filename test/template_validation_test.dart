@@ -51,6 +51,7 @@ void main() {
       offset: 0,
       limit: 10,
       totalRows: 3,
+      visualTemplate: scoreTemplate,
       visual: const CardVisualBinding(
         template: 'cert-score-distribution',
         version: 1,
@@ -99,6 +100,68 @@ void main() {
     expect(find.text('Quiz 42 score distribution'), findsOneWidget);
     expect(find.text('Could not load chart'), findsNothing);
     expect(find.byType(VerticalBarChart), findsOneWidget);
+  });
+
+  test('configured template wins over legacy automatic chart choice', () {
+    final bound = sampleAggregatePage();
+    final legacy = DatasetPage(
+      descriptor: bound.descriptor,
+      rows: bound.rows,
+      offset: bound.offset,
+      limit: bound.limit,
+      totalRows: bound.totalRows,
+    );
+
+    expect(VisualChooser.auto(legacy), Visual.donut);
+    expect(VisualChooser.resolve(bound, const Slot('cert:quiz-42:score-distribution')), Visual.bar);
+  });
+
+  testWidgets('bound VisualChooser builds the configured chart without re-entering auto', (tester) async {
+    await tester.pumpWidget(
+      wrap(VisualChooser.build(
+        sampleAggregatePage(),
+        const Slot('cert:quiz-42:score-distribution'),
+      )),
+    );
+    expect(find.byType(VerticalBarChart), findsOneWidget);
+  });
+
+  testWidgets('legacy unbound VisualChooser still uses automatic chart choice', (tester) async {
+    final bound = sampleAggregatePage();
+    final legacy = DatasetPage(
+      descriptor: bound.descriptor,
+      rows: bound.rows,
+      offset: bound.offset,
+      limit: bound.limit,
+      totalRows: bound.totalRows,
+    );
+    await tester.pumpWidget(
+      wrap(VisualChooser.build(
+        legacy,
+        const Slot('cert:quiz-42:score-distribution'),
+      )),
+    );
+    expect(find.byType(DonutChart), findsOneWidget);
+  });
+
+  testWidgets('missing resolved template shows an error instead of legacy auto', (tester) async {
+    final bound = sampleAggregatePage();
+    final unresolved = DatasetPage(
+      descriptor: bound.descriptor,
+      rows: bound.rows,
+      offset: bound.offset,
+      limit: bound.limit,
+      totalRows: bound.totalRows,
+      visual: bound.visual,
+    );
+    await tester.pumpWidget(
+      wrap(VisualChooser.build(
+        unresolved,
+        const Slot('cert:quiz-42:score-distribution'),
+      )),
+    );
+    expect(tester.widget<ChartFrame>(find.byType(ChartFrame)).state, ChartFrameState.error);
+    expect(find.byType(DonutChart), findsNothing);
   });
 
   testWidgets('missing required slot shows ChartFrame error state before drawing', (tester) async {

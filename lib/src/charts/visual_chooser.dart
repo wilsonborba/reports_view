@@ -149,6 +149,28 @@ class VisualChooser {
     double? height,
     double? frame,
   }) {
+    final binding = page.visual;
+    if (binding != null) {
+      final template = page.visualTemplate;
+      if (template == null) {
+        return ChartFrame(
+          page: page,
+          mode: full ? ChartFrameMode.full : ChartFrameMode.card,
+          state: ChartFrameState.error,
+          fixedHeight: height,
+          child: const SizedBox.shrink(),
+        );
+      }
+      return buildTemplate(
+        page: page,
+        template: template,
+        binding: binding,
+        mode: full ? ChartFrameMode.full : ChartFrameMode.card,
+        full: full,
+        height: height,
+        frame: frame,
+      );
+    }
     final visual = resolve(page, slot);
     final limit = full ? null : previewLimit(visual);
     // The table sorts all rows first and then shows the preview rows itself. The map
@@ -164,6 +186,9 @@ class VisualChooser {
             offset: page.offset,
             limit: limit,
             totalRows: page.totalRows,
+            lineage: page.lineage,
+            visual: page.visual,
+            visualTemplate: page.visualTemplate,
           )
         : page;
     final chart = _build(
@@ -322,6 +347,20 @@ class VisualChooser {
     VoidCallback? onSeeAll,
     VoidCallback? onRetry,
   }) {
+    if (visualFromName(template.visual) == Visual.auto) {
+      return ChartFrame(
+        page: page,
+        mode: mode,
+        state: ChartFrameState.error,
+        title: title,
+        subtitle: subtitle,
+        snapshotDate: snapshotDate,
+        showAxisTitles: showAxisTitles,
+        onRetry: onRetry,
+        fixedHeight: height,
+        child: const SizedBox.shrink(),
+      );
+    }
     final validation = TemplateValidator.validate(
       template,
       binding,
@@ -394,6 +433,17 @@ class VisualChooser {
     final state =
         frameState ??
         (page.rows.isEmpty ? ChartFrameState.empty : ChartFrameState.ready);
+    // `build` dispatches bound pages back to this method. Clear the already
+    // validated contract on this renderer-only copy to avoid re-entering template
+    // resolution while drawing the selected visual.
+    final renderPage = DatasetPage(
+      descriptor: page.descriptor,
+      rows: page.rows,
+      offset: page.offset,
+      limit: page.limit,
+      totalRows: page.totalRows,
+      lineage: page.lineage,
+    );
     return ChartFrame(
       page: page,
       mode: mode,
@@ -408,7 +458,7 @@ class VisualChooser {
       onRetry: onRetry,
       fixedHeight: height,
       child: state == ChartFrameState.ready || state == ChartFrameState.offline
-          ? build(page, slot, full: full, frame: frame)
+          ? build(renderPage, slot, full: full, frame: frame)
           : const SizedBox.shrink(),
     );
   }
@@ -438,6 +488,17 @@ class VisualChooser {
 
   /// The visual for a slot: the forced one when the dataset fits it, else the table.
   static Visual resolve(DatasetPage page, Slot slot) {
+    final binding = page.visual;
+    if (binding != null) {
+      final template = page.visualTemplate;
+      if (template == null ||
+          template.templateId != binding.template ||
+          template.version != binding.version) {
+        return Visual.table;
+      }
+      final configured = visualFromName(template.visual);
+      return configured == Visual.auto ? Visual.table : configured;
+    }
     final d = page.descriptor;
     final visual = slot.visual == Visual.auto ? auto(page) : slot.visual;
     final dims = _slotDimensions(d, slot);
