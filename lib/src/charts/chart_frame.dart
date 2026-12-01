@@ -53,6 +53,14 @@ class ChartFrame extends StatefulWidget {
     this.errorMessage,
   });
 
+  /// A frame-free status or chart body for hosts that provide their own card.
+  /// The default error text is localized like the standard framed error state.
+  static Widget body({
+    required ChartFrameState state,
+    Widget child = const SizedBox.shrink(),
+    String? errorMessage,
+  }) => _ChartFrameBody(state: state, child: child, errorMessage: errorMessage);
+
   static (String?, String?) axisTitlesFor(
     DatasetPage page, {
     String? dimensionName,
@@ -98,6 +106,61 @@ class ChartFrame extends StatefulWidget {
 
   @override
   State<ChartFrame> createState() => _ChartFrameState();
+}
+
+class _ChartFrameBody extends StatelessWidget {
+  const _ChartFrameBody({required this.state, required this.child, this.errorMessage});
+
+  final ChartFrameState state;
+  final Widget child;
+  final String? errorMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<ReportPalette>();
+    final textStyle = TextStyle(color: palette?.textMuted, fontSize: 12);
+    if (state == ChartFrameState.loading) {
+      return Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: palette?.accent),
+            ),
+            const SizedBox(width: 8),
+            Text(context.tr('loading_chart'), style: textStyle),
+          ],
+        ),
+      );
+    }
+    if (state == ChartFrameState.restricted) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline, size: 20, color: palette?.textMuted),
+            const SizedBox(height: 4),
+            Text(context.tr('restricted_chart'), style: textStyle),
+          ],
+        ),
+      );
+    }
+    if (state == ChartFrameState.error) {
+      return Center(
+        child: Text(
+          errorMessage ?? context.tr('error_chart'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: palette?.negative, fontSize: 12),
+        ),
+      );
+    }
+    if (state == ChartFrameState.empty) {
+      return Center(child: Text(context.tr('no_data_period'), style: textStyle));
+    }
+    return child;
+  }
 }
 
 class _ChartFrameState extends State<ChartFrame> {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reports_view/reports_view.dart';
+import 'package:reports_view/src/charts/comparison_charts.dart';
 
 void main() {
   const comparisonCatalogIds = <String>[
@@ -202,4 +203,50 @@ void main() {
       },
     );
   }
+
+  testWidgets('grouped bars keep exact zero at baseline and finite positive ratios', (tester) async {
+    DatasetPage fixture(List<Map<String, Object>> rows) => DatasetPage(
+      descriptor: page.descriptor,
+      rows: rows,
+      offset: 0,
+      limit: rows.length,
+      totalRows: rows.length,
+    );
+
+    Future<List<double>> renderFactors(DatasetPage data) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.light().copyWith(extensions: const [palette]),
+        home: Scaffold(
+          body: ComparisonCatalogChart(
+            page: data,
+            visual: Visual.groupedBar,
+            dimension: data.descriptor.field('category')!,
+            measures: [
+              data.descriptor.field('actual')!,
+              data.descriptor.field('target')!,
+            ],
+          ),
+        ),
+      ));
+      return tester.widgetList<FractionallySizedBox>(find.byType(FractionallySizedBox))
+          .map((bar) => bar.heightFactor!)
+          .toList();
+    }
+
+    final mixed = await renderFactors(fixture(const [
+      {'category': 'zero', 'actual': 0, 'target': 0},
+      {'category': 'small', 'actual': 0.01, 'target': 0},
+      {'category': 'max', 'actual': 10, 'target': 0},
+    ]));
+    expect(mixed, hasLength(6));
+    expect(mixed[0], 0);
+    expect(mixed[2], closeTo(0.001, 1e-12));
+    expect(mixed[4], 1);
+    expect(mixed.every((factor) => factor.isFinite), isTrue);
+
+    final allZero = await renderFactors(fixture(const [
+      {'category': 'zero', 'actual': 0, 'target': 0},
+    ]));
+    expect(allZero, [0, 0]);
+  });
 }

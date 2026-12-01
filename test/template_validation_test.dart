@@ -118,12 +118,16 @@ void main() {
 
   testWidgets('bound VisualChooser builds the configured chart without re-entering auto', (tester) async {
     await tester.pumpWidget(
-      wrap(VisualChooser.build(
-        sampleAggregatePage(),
-        const Slot('cert:quiz-42:score-distribution'),
+      wrap(ChartFrame(
+        page: sampleAggregatePage(),
+        child: VisualChooser.build(
+          sampleAggregatePage(),
+          const Slot('cert:quiz-42:score-distribution'),
+        ),
       )),
     );
     expect(find.byType(VerticalBarChart), findsOneWidget);
+    expect(find.byType(ChartFrame), findsOneWidget);
   });
 
   testWidgets('legacy unbound VisualChooser still uses automatic chart choice', (tester) async {
@@ -160,8 +164,22 @@ void main() {
         const Slot('cert:quiz-42:score-distribution'),
       )),
     );
-    expect(tester.widget<ChartFrame>(find.byType(ChartFrame)).state, ChartFrameState.error);
+    expect(find.byType(ChartFrame), findsNothing);
+    expect(find.text('Could not load chart'), findsOneWidget);
     expect(find.byType(DonutChart), findsNothing);
+  });
+
+  testWidgets('explicit buildTemplate retains one standalone chart frame', (tester) async {
+    final page = sampleAggregatePage();
+    await tester.pumpWidget(wrap(
+      VisualChooser.buildTemplate(
+        page: page,
+        template: scoreTemplate,
+        binding: page.visual!,
+      ),
+    ));
+    expect(find.byType(ChartFrame), findsOneWidget);
+    expect(find.byType(VerticalBarChart), findsOneWidget);
   });
 
   testWidgets('missing required slot shows ChartFrame error state before drawing', (tester) async {

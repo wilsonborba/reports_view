@@ -153,15 +153,9 @@ class VisualChooser {
     if (binding != null) {
       final template = page.visualTemplate;
       if (template == null) {
-        return ChartFrame(
-          page: page,
-          mode: full ? ChartFrameMode.full : ChartFrameMode.card,
-          state: ChartFrameState.error,
-          fixedHeight: height,
-          child: const SizedBox.shrink(),
-        );
+        return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
       }
-      return buildTemplate(
+      return _buildConfiguredTemplate(
         page: page,
         template: template,
         binding: binding,
@@ -169,6 +163,7 @@ class VisualChooser {
         full: full,
         height: height,
         frame: frame,
+        bodyOnly: true,
       );
     }
     final visual = resolve(page, slot);
@@ -329,6 +324,14 @@ class VisualChooser {
     _ => Visual.auto,
   };
 
+  static Widget _sizeBody(Widget body, double? height) {
+    if (height == null) return body;
+    return SizedBox(
+      height: height,
+      child: SingleChildScrollView(child: body),
+    );
+  }
+
   /// Validates [binding] against [template] slots and [page] fields before drawing.
   /// Shows [ChartFrameState.error] with the validation error when validation fails.
   static Widget buildTemplate({
@@ -346,8 +349,43 @@ class VisualChooser {
     double? frame,
     VoidCallback? onSeeAll,
     VoidCallback? onRetry,
+  }) => _buildConfiguredTemplate(
+    page: page,
+    template: template,
+    binding: binding,
+    mode: mode,
+    title: title,
+    subtitle: subtitle,
+    snapshotDate: snapshotDate,
+    showAxisTitles: showAxisTitles,
+    frameState: frameState,
+    full: full,
+    height: height,
+    frame: frame,
+    onSeeAll: onSeeAll,
+    onRetry: onRetry,
+    bodyOnly: false,
+  );
+
+  static Widget _buildConfiguredTemplate({
+    required DatasetPage page,
+    required VisualTemplate template,
+    required CardVisualBinding binding,
+    required ChartFrameMode mode,
+    String? title,
+    String? subtitle,
+    String? snapshotDate,
+    bool showAxisTitles = true,
+    ChartFrameState? frameState,
+    bool full = false,
+    double? height,
+    double? frame,
+    VoidCallback? onSeeAll,
+    VoidCallback? onRetry,
+    required bool bodyOnly,
   }) {
     if (visualFromName(template.visual) == Visual.auto) {
+      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
       return ChartFrame(
         page: page,
         mode: mode,
@@ -367,6 +405,7 @@ class VisualChooser {
       page.descriptor,
     );
     if (!validation.isValid) {
+      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
       return ChartFrame(
         page: page,
         mode: mode,
@@ -415,6 +454,7 @@ class VisualChooser {
         dimField,
       );
       if (geoError != null) {
+        if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
         return ChartFrame(
           page: page,
           mode: mode,
@@ -444,6 +484,12 @@ class VisualChooser {
       totalRows: page.totalRows,
       lineage: page.lineage,
     );
+    final chartBody = state == ChartFrameState.ready || state == ChartFrameState.offline
+        ? build(renderPage, slot, full: full, frame: frame)
+        : const SizedBox.shrink();
+    if (bodyOnly) {
+      return _sizeBody(ChartFrame.body(state: state, child: chartBody), height);
+    }
     return ChartFrame(
       page: page,
       mode: mode,
@@ -457,9 +503,7 @@ class VisualChooser {
       onSeeAll: onSeeAll,
       onRetry: onRetry,
       fixedHeight: height,
-      child: state == ChartFrameState.ready || state == ChartFrameState.offline
-          ? build(renderPage, slot, full: full, frame: frame)
-          : const SizedBox.shrink(),
+      child: chartBody,
     );
   }
 
