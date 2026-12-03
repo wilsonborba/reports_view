@@ -452,12 +452,9 @@ class _RankingBarsState extends State<RankingBars> {
     final color = p.seriesAt(0);
     return EntryAnimation(
       duration: Duration(milliseconds: 500 + 25 * rows.length.clamp(0, 40)),
-      builder: (context, t) => SizedBox(
-        height: widget.availableHeight,
-        child: Column(
-          mainAxisSize: widget.availableHeight == null
-              ? MainAxisSize.min
-              : MainAxisSize.max,
+      builder: (context, t) {
+        final rowsWidget = Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: widget.availableHeight == null
               ? MainAxisAlignment.start
               : MainAxisAlignment.spaceEvenly,
@@ -579,8 +576,15 @@ class _RankingBarsState extends State<RankingBars> {
               ),
             ),
           ],
-        ),
-      ),
+        );
+        final availableHeight = widget.availableHeight;
+        return availableHeight == null
+            ? rowsWidget
+            : ConstrainedBox(
+                constraints: BoxConstraints(minHeight: availableHeight),
+                child: IntrinsicHeight(child: rowsWidget),
+              );
+      },
     );
   }
 }

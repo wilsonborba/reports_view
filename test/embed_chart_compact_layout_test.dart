@@ -173,6 +173,28 @@ void main() {
     );
   }
 
+  testWidgets('ten-row ranking keeps natural height and scrolls within a short card body', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        VisualChooser.build(_rankedPage(10), const Slot('fixture-status-ranking'), height: 180),
+        height: 200,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+
+    expect(tester.takeException(), isNull);
+    final lastRow = find.byKey(const Key('rank_row_9'));
+    expect(lastRow, findsOneWidget);
+    final viewport = find.byType(SingleChildScrollView).first;
+    await tester.ensureVisible(lastRow);
+    await tester.pump();
+    final rowRect = tester.getRect(lastRow);
+    final viewportRect = tester.getRect(viewport);
+    expect(rowRect.top, greaterThanOrEqualTo(viewportRect.top));
+    expect(rowRect.bottom, lessThanOrEqualTo(viewportRect.bottom));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'percent donut avoids a duplicate unit and keeps its legend beside the chart at embed width',
     (tester) async {
