@@ -285,7 +285,13 @@ void main() {
         expect(rowRect.bottom, lessThanOrEqualTo(listRect.bottom));
         final labelFinder = find.text(label);
         expect(labelFinder, findsOneWidget);
-        expect(tester.renderObject<RenderParagraph>(labelFinder).didExceedMaxLines, isFalse);
+        expect(
+          tester.renderObject<RenderParagraph>(labelFinder).didExceedMaxLines,
+          isFalse,
+          reason: '$label legend row $index must fit without ellipsis at 390px',
+        );
+        expect(find.byKey(Key('donut_row_bar_$index')), findsNothing,
+            reason: '$label keeps the full label and value in the compact legend');
         expect(find.descendant(of: row, matching: find.text('$percent  $percent')), findsNothing);
         expect(find.descendant(of: row, matching: find.text(percent)), findsOneWidget);
       }

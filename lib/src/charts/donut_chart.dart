@@ -135,56 +135,6 @@ class _DonutChartState extends State<DonutChart> {
           : longest,
     );
     final valueColumnWidth = (longestValue * 7.2 + 8).clamp(48.0, 130.0).toDouble();
-    final rowsList = Column(children: [
-      for (var i = 0; i < rows.length; i++)
-        MouseRegion(
-          key: Key('donut_row_$i'),
-          onEnter: (_) => setState(() => _hover = keys[i]),
-          onExit: (_) => setState(() => _hover = null),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _hover = _hover == keys[i] ? null : keys[i]),
-            child: Opacity(
-              opacity: dimmed(hoverSeg != null, hoverSeg == segmentOf(keys[i])),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3.5),
-                child: Row(children: [
-                  Container(width: 10, height: 10, decoration: BoxDecoration(color: colorOf(segmentOf(keys[i])), borderRadius: BorderRadius.circular(2))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 5,
-                    child: Text(valueText(rows[i][label.name], label, language: numberLanguage),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: p.textPrimary)),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: LayoutBuilder(builder: (context, c) {
-                      final v = totals[keys[i]]!;
-                      return Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          height: 8,
-                          width: maxRow <= 0 ? 0 : c.maxWidth * (v / maxRow).clamp(0.0, 1.0),
-                          decoration: BoxDecoration(color: colorOf(segmentOf(keys[i])), borderRadius: BorderRadius.circular(4)),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: valueColumnWidth,
-                    child: Text(
-                      rowValueText(rows[i], value, total, numberLanguage),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 12, fontFeatures: const [FontFeature.tabularFigures()], color: p.textPrimary),
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-    ]);
     return LayoutBuilder(builder: (context, c) {
       final beside = c.maxWidth >= 360;
       final size = c.maxWidth >= 640
@@ -192,6 +142,74 @@ class _DonutChartState extends State<DonutChart> {
           : widget.availableHeight == null
               ? 148.0
               : (widget.availableHeight! * (beside ? 0.65 : 0.42)).clamp(96.0, 160.0).toDouble();
+      final labelStyle = TextStyle(fontSize: 12.5, color: p.textPrimary);
+      final direction = Directionality.of(context);
+      final scaler = MediaQuery.textScalerOf(context);
+      final requiredLabelWidth = rows.fold<double>(0, (widest, row) {
+        final painter = TextPainter(
+          text: TextSpan(text: valueText(row[label.name], label, language: numberLanguage), style: labelStyle),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        return painter.width > widest ? painter.width : widest;
+      });
+      final listWidth = beside ? (c.maxWidth - size - 16).clamp(0.0, c.maxWidth).toDouble() : c.maxWidth;
+      // In compact embeds the bar is redundant with the donut and can starve long
+      // legend labels. Keep it only when the measured label width still fits.
+      final showBars = listWidth - (26 + valueColumnWidth) >= requiredLabelWidth + 28;
+      final rowsList = Column(children: [
+        for (var i = 0; i < rows.length; i++)
+          MouseRegion(
+            key: Key('donut_row_$i'),
+            onEnter: (_) => setState(() => _hover = keys[i]),
+            onExit: (_) => setState(() => _hover = null),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _hover = _hover == keys[i] ? null : keys[i]),
+              child: Opacity(
+                opacity: dimmed(hoverSeg != null, hoverSeg == segmentOf(keys[i])),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3.5),
+                  child: Row(children: [
+                    Container(width: 10, height: 10, decoration: BoxDecoration(color: colorOf(segmentOf(keys[i])), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: showBars ? 5 : 1,
+                      child: Text(valueText(rows[i][label.name], label, language: numberLanguage),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
+                    ),
+                    if (showBars)
+                      Expanded(
+                        flex: 3,
+                        child: LayoutBuilder(builder: (context, c) {
+                          final v = totals[keys[i]]!;
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              key: Key('donut_row_bar_$i'),
+                              height: 8,
+                              width: maxRow <= 0 ? 0 : c.maxWidth * (v / maxRow).clamp(0.0, 1.0),
+                              decoration: BoxDecoration(color: colorOf(segmentOf(keys[i])), borderRadius: BorderRadius.circular(4)),
+                            ),
+                          );
+                        }),
+                      ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: valueColumnWidth,
+                      child: Text(
+                        rowValueText(rows[i], value, total, numberLanguage),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(fontSize: 12, fontFeatures: const [FontFeature.tabularFigures()], color: p.textPrimary),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
       final listHeight = widget.listMaxHeight ?? (widget.availableHeight == null
           ? null
           : beside ? widget.availableHeight! : (widget.availableHeight! - size - 16).clamp(0.0, widget.availableHeight!).toDouble());
