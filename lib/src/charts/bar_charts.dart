@@ -582,7 +582,7 @@ class _RankingBarsState extends State<RankingBars> {
             ? rowsWidget
             : ConstrainedBox(
                 constraints: BoxConstraints(minHeight: availableHeight),
-                child: IntrinsicHeight(child: rowsWidget),
+                child: rowsWidget,
               );
       },
     );
