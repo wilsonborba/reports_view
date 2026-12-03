@@ -142,22 +142,31 @@ class _DonutChartState extends State<DonutChart> {
           : widget.availableHeight == null
               ? 148.0
               : (widget.availableHeight! * (beside ? 0.65 : 0.42)).clamp(96.0, 160.0).toDouble();
-      final labelStyle = TextStyle(fontSize: 12.5, color: p.textPrimary);
+      final labelStyle = DefaultTextStyle.of(context).style.merge(
+        TextStyle(fontSize: 12.5, color: p.textPrimary),
+      );
       final direction = Directionality.of(context);
       final scaler = MediaQuery.textScalerOf(context);
+      final locale = Localizations.maybeLocaleOf(context);
       final requiredLabelWidth = rows.fold<double>(0, (widest, row) {
         final painter = TextPainter(
           text: TextSpan(text: valueText(row[label.name], label, language: numberLanguage), style: labelStyle),
           textDirection: direction,
           textScaler: scaler,
+          locale: locale,
           maxLines: 1,
         )..layout();
-        return painter.width > widest ? painter.width : widest;
+        final width = painter.width;
+        painter.dispose();
+        return width > widest ? width : widest;
       });
       final listWidth = beside ? (c.maxWidth - size - 16).clamp(0.0, c.maxWidth).toDouble() : c.maxWidth;
       // In compact embeds the bar is redundant with the donut and can starve long
       // legend labels. Keep it only when the measured label width still fits.
-      final showBars = listWidth - (26 + valueColumnWidth) >= requiredLabelWidth + 28;
+      final flexWidth = listWidth - (26 + valueColumnWidth);
+      final labelFlexWidth = flexWidth * 5 / 8;
+      final barFlexWidth = flexWidth * 3 / 8;
+      final showBars = labelFlexWidth >= requiredLabelWidth && barFlexWidth >= 28;
       final rowsList = Column(children: [
         for (var i = 0; i < rows.length; i++)
           MouseRegion(
