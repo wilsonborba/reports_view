@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reports_view/src/charts/donut_chart.dart';
 import 'package:reports_view/src/charts/visual_chooser.dart';
 import 'package:reports_view/src/models/report.dart';
 import 'package:reports_view/src/models/template.dart';
@@ -135,13 +135,68 @@ DatasetPage _languageSharePage() => DatasetPage(
     filters: [],
   ),
   rows: const [
-    {'key': 'Dart', 'bytes': 800, 'total_bytes': 1000, 'percentage': 80.0},
-    {'key': 'Rust', 'bytes': 150, 'total_bytes': 1000, 'percentage': 15.0},
-    {'key': 'Python', 'bytes': 50, 'total_bytes': 1000, 'percentage': 5.0},
+    {'key': 'JavaScript', 'bytes': 460, 'total_bytes': 1000, 'percentage': 46.0},
+    {'key': 'TypeScript', 'bytes': 220, 'total_bytes': 1000, 'percentage': 22.0},
+    {'key': 'Dart', 'bytes': 140, 'total_bytes': 1000, 'percentage': 14.0},
+    {'key': 'Python', 'bytes': 120, 'total_bytes': 1000, 'percentage': 12.0},
+    {'key': 'Rust', 'bytes': 60, 'total_bytes': 1000, 'percentage': 6.0},
   ],
   offset: 0,
-  limit: 3,
-  totalRows: 3,
+  limit: 5,
+  totalRows: 5,
+  visual: const CardVisualBinding(
+    template: 'donut',
+    version: 1,
+    mapping: {'category': ['key'], 'value': ['percentage']},
+  ),
+  visualTemplate: const VisualTemplate(
+    templateId: 'donut',
+    version: 1,
+    kind: 'chart',
+    visual: 'donut',
+    title: 'Donut Chart',
+    slots: [
+      TemplateSlot(slotName: 'category', role: 'dimension', minCount: 1, maxCount: 1, acceptedTypes: ['string', 'enum', 'boolean']),
+      TemplateSlot(slotName: 'value', role: 'measure', minCount: 1, maxCount: 1, acceptedTypes: ['integer', 'float', 'percent']),
+    ],
+  ),
+);
+
+DatasetPage _countSharePage() => DatasetPage(
+  descriptor: const DatasetDescriptor(
+    datasetId: 'fixture-count-share',
+    title: 'Count share',
+    description: '',
+    equation: null,
+    fields: [
+      FieldInfo(name: 'key', label: 'Category', type: 'string', role: 'dimension'),
+      FieldInfo(name: 'count', label: 'Count', type: 'integer', unit: 'items', role: 'measure'),
+    ],
+    filters: [],
+  ),
+  rows: const [
+    {'key': 'First', 'count': 80},
+    {'key': 'Second', 'count': 20},
+  ],
+  offset: 0,
+  limit: 2,
+  totalRows: 2,
+  visual: const CardVisualBinding(
+    template: 'donut',
+    version: 1,
+    mapping: {'category': ['key'], 'value': ['count']},
+  ),
+  visualTemplate: const VisualTemplate(
+    templateId: 'donut',
+    version: 1,
+    kind: 'chart',
+    visual: 'donut',
+    title: 'Donut Chart',
+    slots: [
+      TemplateSlot(slotName: 'category', role: 'dimension', minCount: 1, maxCount: 1, acceptedTypes: ['string', 'enum', 'boolean']),
+      TemplateSlot(slotName: 'value', role: 'measure', minCount: 1, maxCount: 1, acceptedTypes: ['integer', 'float', 'percent']),
+    ],
+  ),
 );
 
 void main() {
@@ -200,22 +255,10 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         _host(
-          DonutChart(
-            page: _languageSharePage(),
-            label: const FieldInfo(
-              name: 'key',
-              label: 'Language',
-              type: 'string',
-              role: 'dimension',
-            ),
-            value: const FieldInfo(
-              name: 'percentage',
-              label: 'Share',
-              type: 'percent',
-              unit: '%',
-              role: 'measure',
-            ),
-            availableHeight: 240,
+          VisualChooser.build(
+            _languageSharePage(),
+            const Slot('language-bytes-share'),
+            height: 240,
           ),
           width: 390,
           height: 240,
@@ -226,12 +269,38 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('100.0%'), findsOneWidget);
       expect(find.text('%'), findsNothing);
-      expect(find.byKey(const Key('donut_list_frame')), findsOneWidget);
-      expect(find.byKey(const Key('donut_row_0')), findsOneWidget);
-      expect(
-        tester.getRect(find.byKey(const Key('donut_row_0'))).left,
-        greaterThan(350),
+      final listFrame = find.byKey(const Key('donut_list_frame'));
+      expect(listFrame, findsOneWidget);
+      final listRect = tester.getRect(listFrame);
+      for (final (index, label, percent) in [
+        (0, 'JavaScript', '46.0%'),
+        (1, 'TypeScript', '22.0%'),
+        (2, 'Dart', '14.0%'),
+        (3, 'Python', '12.0%'),
+        (4, 'Rust', '6.0%'),
+      ]) {
+        final row = find.byKey(Key('donut_row_$index'));
+        final rowRect = tester.getRect(row);
+        expect(rowRect.top, greaterThanOrEqualTo(listRect.top));
+        expect(rowRect.bottom, lessThanOrEqualTo(listRect.bottom));
+        final labelFinder = find.text(label);
+        expect(labelFinder, findsOneWidget);
+        expect(tester.renderObject<RenderParagraph>(labelFinder).didExceedMaxLines, isFalse);
+        expect(find.descendant(of: row, matching: find.text('$percent  $percent')), findsNothing);
+        expect(find.descendant(of: row, matching: find.text(percent)), findsOneWidget);
+      }
+
+      // A count-valued donut still derives and displays its share.
+      await tester.pumpWidget(
+        _host(
+          VisualChooser.build(_countSharePage(), const Slot('fixture-count-share'), height: 240),
+          width: 390,
+          height: 240,
+        ),
       );
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.takeException(), isNull);
+      expect(find.text('80  80.0%'), findsOneWidget);
     },
   );
 }

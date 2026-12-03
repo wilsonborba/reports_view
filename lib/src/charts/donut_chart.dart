@@ -59,6 +59,17 @@ class _DonutChartState extends State<DonutChart> {
     double segValue(String k) => k == otherKey ? keys.where((x) => !kept.contains(x)).fold<double>(0, (s, x) => s + totals[x]!) : totals[k]!;
     Color colorOf(String k) => k == otherKey ? p.other : colors.color(p, label.name, k, keys.indexOf(k));
     String nameOf(String k) => k == otherKey ? context.tr('other') : valueText(rows[keys.indexOf(k)][label.name], label, language: numberLanguage);
+    String rowValueText(Map<String, dynamic> row, FieldInfo measure, double sum, String lang) {
+      final main = valueText(row[measure.name], measure, language: lang);
+      // A percent-valued main measure already is the share; deriving a second
+      // share from the same values repeats the identical percentage per row.
+      final share = widget.share != null
+          ? valueText(row[widget.share!.name], widget.share, language: lang)
+          : measure.type == 'percent' || sum <= 0
+              ? ''
+              : '${numberText((measureValue(row[measure.name], measure) ?? 0) / sum * 100, 1, language: lang)}%';
+      return share.isEmpty ? main : '$main  $share';
+    }
     // A list row of a folded category highlights the Other segment.
     String segmentOf(String k) => kept.contains(k) ? k : otherKey;
     final hoverSeg = _hover == null ? null : segmentOf(_hover!);
@@ -117,6 +128,13 @@ class _DonutChartState extends State<DonutChart> {
       );
     }
     final maxRow = totals.values.fold<double>(0, (a, b) => a > b ? a : b);
+    final longestValue = rows.fold<int>(
+      0,
+      (longest, row) => rowValueText(row, value, total, numberLanguage).length > longest
+          ? rowValueText(row, value, total, numberLanguage).length
+          : longest,
+    );
+    final valueColumnWidth = (longestValue * 7.2 + 8).clamp(48.0, 130.0).toDouble();
     final rowsList = Column(children: [
       for (var i = 0; i < rows.length; i++)
         MouseRegion(
@@ -154,9 +172,9 @@ class _DonutChartState extends State<DonutChart> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 130,
+                    width: valueColumnWidth,
                     child: Text(
-                      '${valueText(rows[i][value.name], value, language: numberLanguage)}  ${widget.share != null ? valueText(rows[i][widget.share!.name], widget.share, language: numberLanguage) : (total > 0 ? '${numberText(totals[keys[i]]! / total * 100, 1, language: numberLanguage)}%' : '')}',
+                      rowValueText(rows[i], value, total, numberLanguage),
                       textAlign: TextAlign.right,
                       style: TextStyle(fontSize: 12, fontFeatures: const [FontFeature.tabularFigures()], color: p.textPrimary),
                     ),
