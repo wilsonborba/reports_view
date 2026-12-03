@@ -395,6 +395,8 @@ class RankingBars extends StatefulWidget {
   final FieldInfo measure;
   final FieldInfo? share;
   final int? maxItems;
+  /// Available card body height for balancing short rankings within a filled card.
+  final double? availableHeight;
 
   /// Rank of the first row minus 1 (a column of a long ranking starts after the others).
   final int rankOffset;
@@ -409,6 +411,7 @@ class RankingBars extends StatefulWidget {
     required this.measure,
     this.share,
     this.maxItems,
+    this.availableHeight,
     this.rankOffset = 0,
     this.maxValue,
   });
@@ -449,8 +452,16 @@ class _RankingBarsState extends State<RankingBars> {
     final color = p.seriesAt(0);
     return EntryAnimation(
       duration: Duration(milliseconds: 500 + 25 * rows.length.clamp(0, 40)),
-      builder: (context, t) => Column(
-        children: [
+      builder: (context, t) => SizedBox(
+        height: widget.availableHeight,
+        child: Column(
+          mainAxisSize: widget.availableHeight == null
+              ? MainAxisSize.min
+              : MainAxisSize.max,
+          mainAxisAlignment: widget.availableHeight == null
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.spaceEvenly,
+          children: [
           for (var i = 0; i < rows.length; i++)
             MouseRegion(
               key: Key('rank_row_${widget.rankOffset + i}'),
@@ -567,7 +578,8 @@ class _RankingBarsState extends State<RankingBars> {
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

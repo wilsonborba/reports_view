@@ -484,8 +484,33 @@ class VisualChooser {
       totalRows: page.totalRows,
       lineage: page.lineage,
     );
+    final chartVisual = visualFromName(template.visual);
+    final chartLimit = full ? null : previewLimit(chartVisual);
+    final chartPage = chartLimit != null &&
+            renderPage.rows.length > chartLimit &&
+            chartVisual != Visual.table &&
+            chartVisual != Visual.map
+        ? DatasetPage(
+            descriptor: renderPage.descriptor,
+            rows: renderPage.rows.take(chartLimit).toList(),
+            offset: renderPage.offset,
+            limit: chartLimit,
+            totalRows: renderPage.totalRows,
+            lineage: renderPage.lineage,
+          )
+        : renderPage;
     final chartBody = state == ChartFrameState.ready || state == ChartFrameState.offline
-        ? build(renderPage, slot, full: full, frame: frame)
+        ? bodyOnly
+            ? _build(
+                chartPage,
+                chartVisual,
+                slot,
+                companions: const {},
+                full: full,
+                height: height == null ? null : (height - 48).clamp(80.0, 4000.0),
+                frame: frame ?? 640,
+              )
+            : build(renderPage, slot, full: full, frame: frame)
         : const SizedBox.shrink();
     if (bodyOnly) {
       return _sizeBody(ChartFrame.body(state: state, child: chartBody), height);
@@ -691,6 +716,7 @@ class VisualChooser {
           measure: main,
           share: second,
           maxItems: null,
+          availableHeight: height == null ? null : height + 48,
         );
       case Visual.donut:
         final (main, second) = ranked(d, slot);
@@ -700,6 +726,7 @@ class VisualChooser {
           value: main,
           share: second?.type == 'percent' ? second : null,
           listMaxHeight: full ? frame : null,
+          availableHeight: full || height == null ? null : height + 48,
         );
       case Visual.pie:
       case Visual.gauge:

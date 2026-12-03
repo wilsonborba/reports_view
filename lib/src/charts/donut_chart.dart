@@ -15,11 +15,21 @@ class DonutChart extends StatefulWidget {
   final FieldInfo label;
   final FieldInfo value;
   final FieldInfo? share;
+  /// Available card body height for a compact chart and scrollable legend.
+  final double? availableHeight;
 
   /// Largest height of the value list (full view); the list scrolls inside it.
   final double? listMaxHeight;
 
-  const DonutChart({super.key, required this.page, required this.label, required this.value, this.share, this.listMaxHeight});
+  const DonutChart({
+    super.key,
+    required this.page,
+    required this.label,
+    required this.value,
+    this.share,
+    this.listMaxHeight,
+    this.availableHeight,
+  });
 
   /// Largest number of segments in the donut.
   static const int maxSegments = 6;
@@ -53,12 +63,14 @@ class _DonutChartState extends State<DonutChart> {
     String segmentOf(String k) => kept.contains(k) ? k : otherKey;
     final hoverSeg = _hover == null ? null : segmentOf(_hover!);
     final center = hoverSeg == null
-        ? (valueText(total, value, language: numberLanguage), value.unit ?? '', '')
-        : (valueText(segValue(hoverSeg), value, language: numberLanguage), nameOf(hoverSeg), total > 0 ? '${numberText(segValue(hoverSeg) / total * 100, 1, language: numberLanguage)}%' : '');
+        ? (valueText(total, value, language: numberLanguage), value.type == 'percent' ? '' : value.unit ?? '', '')
+        : (valueText(segValue(hoverSeg), value, language: numberLanguage), nameOf(hoverSeg), value.type != 'percent' && total > 0 ? '${numberText(segValue(hoverSeg) / total * 100, 1, language: numberLanguage)}%' : '');
 
-    final donut = SizedBox(
-      width: 200,
-      height: 200,
+    Widget donut(double size) {
+      final scale = size / 200;
+      return SizedBox(
+      width: size,
+      height: size,
       child: Stack(alignment: Alignment.center, children: [
         EntryAnimation(
           duration: const Duration(milliseconds: 700),
@@ -66,7 +78,7 @@ class _DonutChartState extends State<DonutChart> {
             duration: Duration.zero,
             PieChartData(
               sectionsSpace: 1.5,
-              centerSpaceRadius: 58,
+              centerSpaceRadius: 58 * scale,
               startDegreeOffset: -90,
               pieTouchData: PieTouchData(
                 touchCallback: (event, response) {
@@ -80,18 +92,18 @@ class _DonutChartState extends State<DonutChart> {
                   PieChartSectionData(
                     value: segValue(k) * t,
                     color: colorOf(k).withValues(alpha: dimmed(hoverSeg != null, hoverSeg == k)),
-                    radius: hoverSeg == k ? 40 : 36,
+                    radius: (hoverSeg == k ? 40 : 36) * scale,
                     showTitle: false,
                   ),
                 // The rest of the circle stays empty until the sweep ends.
-                if (t < 1) PieChartSectionData(value: total * (1 - t), color: Colors.transparent, radius: 36, showTitle: false),
+                if (t < 1) PieChartSectionData(value: total * (1 - t), color: Colors.transparent, radius: 36 * scale, showTitle: false),
               ],
             ),
           ),
         ),
         IgnorePointer(
           child: SizedBox(
-            width: 104,
+            width: 104 * scale,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(center.$1, key: const Key('donut_center_value'), textAlign: TextAlign.center, maxLines: 1,
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.textPrimary)),
@@ -102,7 +114,8 @@ class _DonutChartState extends State<DonutChart> {
           ),
         ),
       ]),
-    );
+      );
+    }
     final maxRow = totals.values.fold<double>(0, (a, b) => a > b ? a : b);
     final rowsList = Column(children: [
       for (var i = 0; i < rows.length; i++)
@@ -154,18 +167,27 @@ class _DonutChartState extends State<DonutChart> {
           ),
         ),
     ]);
-    final list = widget.listMaxHeight == null
-        ? rowsList
-        : ConstrainedBox(
-            key: const Key('donut_list_frame'),
-            constraints: BoxConstraints(maxHeight: widget.listMaxHeight!),
-            child: SingleChildScrollView(child: rowsList),
-          );
     return LayoutBuilder(builder: (context, c) {
-      if (c.maxWidth >= 640) {
-        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [donut, const SizedBox(width: 24), Expanded(child: list)]);
+      final beside = c.maxWidth >= 360;
+      final size = c.maxWidth >= 640
+          ? 200.0
+          : widget.availableHeight == null
+              ? 148.0
+              : (widget.availableHeight! * (beside ? 0.65 : 0.42)).clamp(96.0, 160.0).toDouble();
+      final listHeight = widget.listMaxHeight ?? (widget.availableHeight == null
+          ? null
+          : beside ? widget.availableHeight! : (widget.availableHeight! - size - 16).clamp(0.0, widget.availableHeight!).toDouble());
+      final list = listHeight == null
+          ? rowsList
+          : ConstrainedBox(
+              key: const Key('donut_list_frame'),
+              constraints: BoxConstraints(maxHeight: listHeight),
+              child: SingleChildScrollView(child: rowsList),
+            );
+      if (beside) {
+        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [donut(size), const SizedBox(width: 16), Expanded(child: list)]);
       }
-      return Column(children: [donut, const SizedBox(height: 16), list]);
+      return Column(children: [donut(size), const SizedBox(height: 16), list]);
     });
   }
 }
