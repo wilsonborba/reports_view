@@ -40,10 +40,14 @@ class _DataTableViewState extends State<DataTableView> {
     super.dispose();
   }
 
-  static double _width(FieldInfo f, List<Map<String, dynamic>> rows) {
+  static double _width(
+    FieldInfo f,
+    List<Map<String, dynamic>> rows,
+    String numberLanguage,
+  ) {
     var longest = labelWithUnit(f).length;
     for (final r in rows.take(200)) {
-      final l = valueText(r[f.name], f).length;
+      final l = valueText(r[f.name], f, language: numberLanguage).length;
       if (l > longest) longest = l;
     }
     return (longest * 7.4 + 28).clamp(72, 420).toDouble();
@@ -52,6 +56,7 @@ class _DataTableViewState extends State<DataTableView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final numberLanguage = numberLanguageFor(context);
     final fields = widget.page.descriptor.fields;
     var rows = widget.page.rows;
     if (_sortField != null) {
@@ -76,7 +81,9 @@ class _DataTableViewState extends State<DataTableView> {
         ((pageIndex + 1) * size).clamp(0, allCount),
       );
     }
-    final widths = [for (final f in fields) _width(f, widget.page.rows)];
+    final widths = [
+      for (final f in fields) _width(f, widget.page.rows, numberLanguage),
+    ];
     final total = widths.fold<double>(0, (s, w) => s + w);
 
     Widget cell(
@@ -124,7 +131,7 @@ class _DataTableViewState extends State<DataTableView> {
       ),
     );
 
-    final header = Container(
+    Widget buildHeader(List<double> columnWidths) => Container(
       decoration: BoxDecoration(
         color: p.surfaceAlt,
         border: Border(bottom: BorderSide(color: p.border)),
@@ -134,7 +141,7 @@ class _DataTableViewState extends State<DataTableView> {
           for (var i = 0; i < fields.length; i++)
             cell(
               labelWithUnit(fields[i]),
-              widths[i],
+              columnWidths[i],
               fields[i].isNumeric && !fields[i].isDimension,
               header: true,
               sortIcon: _sortField == fields[i].name
@@ -165,12 +172,17 @@ class _DataTableViewState extends State<DataTableView> {
               children: [
                 Text(
                   context.tr('rows_range', {
-                    'from': numberText(pageIndex * size + 1, 0),
+                    'from': numberText(
+                      pageIndex * size + 1,
+                      0,
+                      language: numberLanguage,
+                    ),
                     'to': numberText(
                       ((pageIndex + 1) * size).clamp(0, allCount),
                       0,
+                      language: numberLanguage,
                     ),
-                    'total': numberText(allCount, 0),
+                    'total': numberText(allCount, 0, language: numberLanguage),
                   }),
                   key: const Key('table_range'),
                   style: TextStyle(fontSize: 12, color: p.textMuted),
@@ -207,6 +219,9 @@ class _DataTableViewState extends State<DataTableView> {
       builder: (context, c) {
         final width = total < c.maxWidth ? c.maxWidth : total;
         final scale = width / total;
+        final columnWidths = [
+          for (final columnWidth in widths) columnWidth * scale,
+        ];
         return Scrollbar(
           controller: _horizontal,
           thumbVisibility: total > c.maxWidth,
@@ -219,7 +234,7 @@ class _DataTableViewState extends State<DataTableView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  header,
+                  buildHeader(columnWidths),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: widget.maxHeight),
                     child: ListView.builder(
@@ -254,8 +269,9 @@ class _DataTableViewState extends State<DataTableView> {
                                   valueWithUnitCell(
                                     rows[r][fields[i].name],
                                     fields[i],
+                                    language: numberLanguage,
                                   ),
-                                  widths[i] * scale - (i == 0 ? 2 : 0),
+                                  columnWidths[i] - (i == 0 ? 2 : 0),
                                   fields[i].isNumeric && !fields[i].isDimension,
                                 ),
                             ],
@@ -282,5 +298,6 @@ class _DataTableViewState extends State<DataTableView> {
   }
 
   /// Cells show the value only; the unit is in the header.
-  static String valueWithUnitCell(dynamic v, FieldInfo f) => valueText(v, f);
+  static String valueWithUnitCell(dynamic v, FieldInfo f, {String? language}) =>
+      valueText(v, f, language: language);
 }
