@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-01
+## [0.3.0] - 2026-12-04
 
 ### 🚀 Features
 
@@ -11,6 +11,8 @@
 - *(catalog)* Add science, AI, and assessment catalog visuals (items 105 to 114) (#64)
 
 ### 🐛 Bug Fixes
+
+- Keep compact donut labels readable without repeating percentage values.
 
 - *(templates)* Honor bound category dimensions and preserve explicit chart frame state
 - *(charts)* Bind chart axes, units, and semantic ranges to selected template fields (#65)
@@ -47,6 +49,8 @@
 - *(charts)* Brace guarded returns
 
 ### 🧪 Testing
+
+- Settle donut entry animations before locale golden captures.
 
 - Refresh table geometry goldens
 - *(goldens)* Update category label layouts
