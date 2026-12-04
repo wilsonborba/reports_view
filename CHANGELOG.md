@@ -1,4 +1,6 @@
-## [unreleased]
+## [Unreleased]
+
+## [0.3.0] - 2026-12-01
 
 ### 🚀 Features
 
@@ -10,6 +12,8 @@
 
 ### 🐛 Bug Fixes
 
+- *(templates)* Honor bound category dimensions and preserve explicit chart frame state
+- *(charts)* Bind chart axes, units, and semantic ranges to selected template fields (#65)
 - *(diagrams,sets)* Apply ReportPalette fontFamily + Thai fallback and realistic diagram fixtures (#60)
 - *(sets)* Non-overlapping Venn/Euler outer labels, Euler disjointness, UpSet intersections (#61)
 - *(catalog)* Compute science curves, fix KPI regression, add Natural Earth maps
@@ -25,6 +29,8 @@
 - *(charts)* Propagate host locale through catalog labels and repaint
 - *(charts)* Integrate reviewed host locale formatting and repaint (#4)
 - Bundle font license copies in package archive
+- *(reports_view)* Preserve configured visual bindings
+- *(reports_view)* Preserve host chart body contracts
 
 ### 📚 Documentation
 
@@ -32,6 +38,8 @@
 - *(changelog)* Record responsive chart header correction
 - *(changelog)* Record category label correction
 - *(changelog)* Record reviewed embedded locale fixes
+- *(changelog)* Record reviewed package release preparation
+- *(reports_view)* Record mapped frame metadata
 
 ### 🎨 Styling
 

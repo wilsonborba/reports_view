@@ -1097,7 +1097,10 @@ Future<void> _pumpAndGolden(
         ),
       ),
     );
-    if (group == 'indicator' || group == 'geo' || group == 'science') {
+    if (group == 'indicator' ||
+        group == 'geo' ||
+        group == 'science' ||
+        id == 'donut') {
       await tester.pumpAndSettle();
     } else {
       await tester.pump();

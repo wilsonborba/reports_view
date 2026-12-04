@@ -453,6 +453,8 @@ class DatasetPage {
   final int totalRows;
   final Lineage? lineage;
   final CardVisualBinding? visual;
+  /// Resolved published template metadata paired with [visual] by the application service.
+  final VisualTemplate? visualTemplate;
 
   const DatasetPage({
     required this.descriptor,
@@ -462,6 +464,7 @@ class DatasetPage {
     required this.totalRows,
     this.lineage,
     this.visual,
+    this.visualTemplate,
   });
 
   factory DatasetPage.fromJson(Map<String, dynamic> j) => DatasetPage(
@@ -522,6 +525,11 @@ class Showcase {
           offset: 0,
           limit: rows.length,
           totalRows: (card['total_rows'] as num?)?.toInt() ?? rows.length,
+          visual: card['visual'] is Map
+              ? CardVisualBinding.fromJson(
+                  Map<String, dynamic>.from(card['visual'] as Map),
+                )
+              : null,
         );
       }
     }

@@ -30,6 +30,13 @@ class VisualChooser {
   static List<FieldInfo> dimensions(DatasetDescriptor d) =>
       d.fields.where((f) => f.isDimension).toList();
 
+  /// Explicit slot dimensions take precedence; an empty list preserves the
+  /// descriptor-order behavior used by legacy, unbound callers.
+  static List<FieldInfo> _slotDimensions(DatasetDescriptor d, Slot slot) {
+    if (slot.dimensions.isEmpty) return dimensions(d);
+    return [for (final name in slot.dimensions) ?d.field(name)];
+  }
+
   static List<FieldInfo> measures(DatasetDescriptor d) => d.fields
       .where((f) => !f.isDimension && f.isNumeric && !_geo.contains(f.type))
       .toList();
@@ -142,6 +149,23 @@ class VisualChooser {
     double? height,
     double? frame,
   }) {
+    final binding = page.visual;
+    if (binding != null) {
+      final template = page.visualTemplate;
+      if (template == null) {
+        return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      }
+      return _buildConfiguredTemplate(
+        page: page,
+        template: template,
+        binding: binding,
+        mode: full ? ChartFrameMode.full : ChartFrameMode.card,
+        full: full,
+        height: height,
+        frame: frame,
+        bodyOnly: true,
+      );
+    }
     final visual = resolve(page, slot);
     final limit = full ? null : previewLimit(visual);
     // The table sorts all rows first and then shows the preview rows itself. The map
@@ -157,6 +181,9 @@ class VisualChooser {
             offset: page.offset,
             limit: limit,
             totalRows: page.totalRows,
+            lineage: page.lineage,
+            visual: page.visual,
+            visualTemplate: page.visualTemplate,
           )
         : page;
     final chart = _build(
@@ -297,6 +324,14 @@ class VisualChooser {
     _ => Visual.auto,
   };
 
+  static Widget _sizeBody(Widget body, double? height) {
+    if (height == null) return body;
+    return SizedBox(
+      height: height,
+      child: SingleChildScrollView(child: body),
+    );
+  }
+
   /// Validates [binding] against [template] slots and [page] fields before drawing.
   /// Shows [ChartFrameState.error] with the validation error when validation fails.
   static Widget buildTemplate({
@@ -308,18 +343,69 @@ class VisualChooser {
     String? subtitle,
     String? snapshotDate,
     bool showAxisTitles = true,
+    ChartFrameState? frameState,
     bool full = false,
     double? height,
     double? frame,
     VoidCallback? onSeeAll,
     VoidCallback? onRetry,
+  }) => _buildConfiguredTemplate(
+    page: page,
+    template: template,
+    binding: binding,
+    mode: mode,
+    title: title,
+    subtitle: subtitle,
+    snapshotDate: snapshotDate,
+    showAxisTitles: showAxisTitles,
+    frameState: frameState,
+    full: full,
+    height: height,
+    frame: frame,
+    onSeeAll: onSeeAll,
+    onRetry: onRetry,
+    bodyOnly: false,
+  );
+
+  static Widget _buildConfiguredTemplate({
+    required DatasetPage page,
+    required VisualTemplate template,
+    required CardVisualBinding binding,
+    required ChartFrameMode mode,
+    String? title,
+    String? subtitle,
+    String? snapshotDate,
+    bool showAxisTitles = true,
+    ChartFrameState? frameState,
+    bool full = false,
+    double? height,
+    double? frame,
+    VoidCallback? onSeeAll,
+    VoidCallback? onRetry,
+    required bool bodyOnly,
   }) {
+    if (visualFromName(template.visual) == Visual.auto) {
+      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      return ChartFrame(
+        page: page,
+        mode: mode,
+        state: ChartFrameState.error,
+        title: title,
+        subtitle: subtitle,
+        snapshotDate: snapshotDate,
+        showAxisTitles: showAxisTitles,
+        onRetry: onRetry,
+        fixedHeight: height,
+        child: const SizedBox.shrink(),
+      );
+    }
     final validation = TemplateValidator.validate(
       template,
       binding,
       page.descriptor,
     );
     if (!validation.isValid) {
+      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
       return ChartFrame(
         page: page,
         mode: mode,
@@ -368,6 +454,7 @@ class VisualChooser {
         dimField,
       );
       if (geoError != null) {
+        if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
         return ChartFrame(
           page: page,
           mode: mode,
@@ -383,23 +470,65 @@ class VisualChooser {
         );
       }
     }
-    final frameState = page.rows.isEmpty
-        ? ChartFrameState.empty
-        : ChartFrameState.ready;
+    final state =
+        frameState ??
+        (page.rows.isEmpty ? ChartFrameState.empty : ChartFrameState.ready);
+    // `build` dispatches bound pages back to this method. Clear the already
+    // validated contract on this renderer-only copy to avoid re-entering template
+    // resolution while drawing the selected visual.
+    final renderPage = DatasetPage(
+      descriptor: page.descriptor,
+      rows: page.rows,
+      offset: page.offset,
+      limit: page.limit,
+      totalRows: page.totalRows,
+      lineage: page.lineage,
+    );
+    final chartVisual = visualFromName(template.visual);
+    final chartLimit = full ? null : previewLimit(chartVisual);
+    final chartPage = chartLimit != null &&
+            renderPage.rows.length > chartLimit &&
+            chartVisual != Visual.table &&
+            chartVisual != Visual.map
+        ? DatasetPage(
+            descriptor: renderPage.descriptor,
+            rows: renderPage.rows.take(chartLimit).toList(),
+            offset: renderPage.offset,
+            limit: chartLimit,
+            totalRows: renderPage.totalRows,
+            lineage: renderPage.lineage,
+          )
+        : renderPage;
+    final chartBody = state == ChartFrameState.ready || state == ChartFrameState.offline
+        ? bodyOnly
+            ? _build(
+                chartPage,
+                chartVisual,
+                slot,
+                companions: const {},
+                full: full,
+                height: height == null ? null : (height - 48).clamp(80.0, 4000.0),
+                frame: frame ?? 640,
+              )
+            : build(renderPage, slot, full: full, frame: frame)
+        : const SizedBox.shrink();
+    if (bodyOnly) {
+      return _sizeBody(ChartFrame.body(state: state, child: chartBody), height);
+    }
     return ChartFrame(
       page: page,
       mode: mode,
-      state: frameState,
+      state: state,
       title: title,
       subtitle: subtitle,
       snapshotDate: snapshotDate,
+      axisDimensionName: mappedDimensions.firstOrNull,
+      axisMeasureName: mappedMeasures.firstOrNull,
       showAxisTitles: showAxisTitles,
       onSeeAll: onSeeAll,
       onRetry: onRetry,
       fixedHeight: height,
-      child: frameState == ChartFrameState.ready
-          ? build(page, slot, full: full, frame: frame)
-          : const SizedBox.shrink(),
+      child: chartBody,
     );
   }
 
@@ -428,9 +557,20 @@ class VisualChooser {
 
   /// The visual for a slot: the forced one when the dataset fits it, else the table.
   static Visual resolve(DatasetPage page, Slot slot) {
+    final binding = page.visual;
+    if (binding != null) {
+      final template = page.visualTemplate;
+      if (template == null ||
+          template.templateId != binding.template ||
+          template.version != binding.version) {
+        return Visual.table;
+      }
+      final configured = visualFromName(template.visual);
+      return configured == Visual.auto ? Visual.table : configured;
+    }
     final d = page.descriptor;
     final visual = slot.visual == Visual.auto ? auto(page) : slot.visual;
-    final dims = dimensions(d);
+    final dims = _slotDimensions(d, slot);
     final ms = slotMeasures(d, slot);
     final fits = switch (visual) {
       Visual.kpi || Visual.table || Visual.auto => true,
@@ -462,7 +602,7 @@ class VisualChooser {
     double frame = 640,
   }) {
     final d = page.descriptor;
-    final dims = dimensions(d);
+    final dims = _slotDimensions(d, slot);
     final ms = slotMeasures(d, slot);
     switch (visual) {
       case Visual.kpi:
@@ -576,6 +716,7 @@ class VisualChooser {
           measure: main,
           share: second,
           maxItems: null,
+          availableHeight: height == null ? null : height + 48,
         );
       case Visual.donut:
         final (main, second) = ranked(d, slot);
@@ -585,6 +726,7 @@ class VisualChooser {
           value: main,
           share: second?.type == 'percent' ? second : null,
           listMaxHeight: full ? frame : null,
+          availableHeight: full || height == null ? null : height + 48,
         );
       case Visual.pie:
       case Visual.gauge:

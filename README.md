@@ -8,6 +8,8 @@ The host application supplies the data (`DatasetPage`), theme tokens (`ReportPal
 
 Consumer apps (such as Certifications stats and Cortex telemetry) can render backend aggregates directly against a published `VisualTemplate` without creating any Reports dataset, report, or catalog row:
 
+`VisualChooser.build(page, slot)` returns chart body content for host-owned card layouts. When `page.visual` is present, the host must also load `page.visualTemplate` for the exact bound template ID and version. Missing or invalid binding metadata renders a localized error body; it never falls back to automatic visual selection. `VisualChooser.buildTemplate(...)` is the standalone option and returns one `ChartFrame` around the configured body.
+
 ```dart
 VisualChooser.buildTemplate(
   page: aggregatePage,

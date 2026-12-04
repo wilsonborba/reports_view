@@ -217,7 +217,7 @@ class ComparisonCatalogChart extends StatelessWidget {
                                                           measures[i],
                                                         ).clamp(0.0, maxVal) /
                                                         maxVal)
-                                                    .clamp(0.02, 1.0),
+                                                    .clamp(0.0, 1.0),
                                             child: Container(
                                               color: p.seriesAt(i),
                                             ),
