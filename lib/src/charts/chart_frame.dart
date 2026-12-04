@@ -59,7 +59,11 @@ class ChartFrame extends StatefulWidget {
     required ChartFrameState state,
     Widget child = const SizedBox.shrink(),
     String? errorMessage,
-  }) => _ChartFrameBody(state: state, child: child, errorMessage: errorMessage);
+  }) => _ChartFrameBody(
+    state: state,
+    errorMessage: errorMessage,
+    child: child,
+  );
 
   static (String?, String?) axisTitlesFor(
     DatasetPage page, {
