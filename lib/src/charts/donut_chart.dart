@@ -4,6 +4,7 @@ import '../l10n/chart_strings.dart';
 import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'format.dart';
+import 'presentation.dart';
 import 'motion.dart';
 import 'series_colors.dart';
 
@@ -44,6 +45,7 @@ class _DonutChartState extends State<DonutChart> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final presentation = ChartPresentationScope.of(context);
     final numberLanguage = numberLanguageFor(context);
     final rows = widget.page.rows;
     final label = widget.label, value = widget.value;
@@ -104,7 +106,9 @@ class _DonutChartState extends State<DonutChart> {
                     value: segValue(k) * t,
                     color: colorOf(k).withValues(alpha: dimmed(hoverSeg != null, hoverSeg == k)),
                     radius: (hoverSeg == k ? 40 : 36) * scale,
-                    showTitle: false,
+                    showTitle: presentation.valueLabels,
+                    title: '${numberText(segValue(k) / total * 100, 1, language: numberLanguage)}%',
+                    titleStyle: TextStyle(color: p.textPrimary, fontSize: 11),
                   ),
                 // The rest of the circle stays empty until the sweep ends.
                 if (t < 1) PieChartSectionData(value: total * (1 - t), color: Colors.transparent, radius: 36 * scale, showTitle: false),
@@ -229,6 +233,7 @@ class _DonutChartState extends State<DonutChart> {
               constraints: BoxConstraints(maxHeight: listHeight),
               child: SingleChildScrollView(child: rowsList),
             );
+      if (!presentation.legend) return Center(child: donut(size));
       if (beside) {
         return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [donut(size), const SizedBox(width: 16), Expanded(child: list)]);
       }

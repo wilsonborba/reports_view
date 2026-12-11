@@ -5,6 +5,7 @@ import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 import 'line_charts.dart';
 import 'motion.dart';
 import 'series_colors.dart';
@@ -57,6 +58,7 @@ class _VerticalBarChartState extends State<VerticalBarChart> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final presentation = ChartPresentationScope.of(context);
     final numberLanguage = numberLanguageFor(context);
     final rows = widget.page.rows;
     final labels = [
@@ -94,6 +96,7 @@ class _VerticalBarChartState extends State<VerticalBarChart> {
               ? ChartParts.leftTitles(
                   p,
                   reserved: widget.leftReserved,
+                  field: widget.measure,
                   numberLanguage: numberLanguage,
                 )
               : ChartParts.none,
@@ -111,6 +114,7 @@ class _VerticalBarChartState extends State<VerticalBarChart> {
           rightTitles: ChartParts.none,
         ),
         barTouchData: BarTouchData(
+          handleBuiltInTouches: !presentation.valueLabels,
           touchCallback: (event, response) {
             final i = event.isInterestedForInteractions
                 ? response?.spot?.touchedBarGroupIndex
@@ -140,6 +144,7 @@ class _VerticalBarChartState extends State<VerticalBarChart> {
           for (var i = 0; i < rows.length; i++)
             BarChartGroupData(
               x: i,
+              showingTooltipIndicators: presentation.valueLabels && (i % (rows.length / 12).ceil().clamp(1, 10000) == 0 || i == rows.length - 1) ? [0] : [],
               barRods: [
                 if (measureValue(rows[i][widget.measure.name], widget.measure)
                     case final v?)
@@ -215,6 +220,7 @@ class _StackedBarChartState extends State<StackedBarChart> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final presentation = ChartPresentationScope.of(context);
     final numberLanguage = numberLanguageFor(context);
     final page = widget.page,
         x = widget.x,
@@ -291,6 +297,7 @@ class _StackedBarChartState extends State<StackedBarChart> {
                   rightTitles: ChartParts.none,
                 ),
                 barTouchData: BarTouchData(
+                  handleBuiltInTouches: !presentation.valueLabels,
                   touchCallback: (event, response) {
                     final i = event.isInterestedForInteractions
                         ? response?.spot?.touchedBarGroupIndex
@@ -354,6 +361,7 @@ class _StackedBarChartState extends State<StackedBarChart> {
                       }
                       return BarChartGroupData(
                         x: i,
+                        showingTooltipIndicators: presentation.valueLabels && (i % (xKeys.length / 12).ceil().clamp(1, 10000) == 0 || i == xKeys.length - 1) ? [0] : [],
                         barRods: [
                           BarChartRodData(
                             toY: y,
@@ -435,6 +443,7 @@ class _RankingBarsState extends State<RankingBars> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final presentation = ChartPresentationScope.of(context);
     final numberLanguage = numberLanguageFor(context);
     final rows = widget.maxItems == null
         ? widget.page.rows
@@ -551,7 +560,10 @@ class _RankingBarsState extends State<RankingBars> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        SizedBox(
+                        Visibility(
+                          visible: !presentation.configured || presentation.valueLabels,
+                          maintainSize: true, maintainAnimation: true, maintainState: true,
+                          child: SizedBox(
                           width: valueWidth,
                           child: Text(
                             _valueText(rows[i], numberLanguage),
@@ -568,7 +580,7 @@ class _RankingBarsState extends State<RankingBars> {
                                   : FontWeight.w400,
                             ),
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),

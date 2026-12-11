@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-11
+
+- Render declared template presentation settings for legend, axis captions, theme series colors, persistent value labels and locale-aware value formatting.
+- Validate configured option names, scalar types and allowed values before rendering; retain legacy template defaults and immutable source data.
+- Keep configured legends and combination charts bounded at narrow widths, and restore hidden line series when the legend is turned off.
+
 ## [0.3.0] - 2026-12-04
 
 ### 🚀 Features

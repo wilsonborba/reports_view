@@ -7,6 +7,7 @@ import '../themes/report_palette.dart';
 import 'bar_charts.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Renders comparison catalog chart types (catalog items 3, 4, 6 to 23) using
 /// [ReportPalette] tokens, zero baselines for bar/length comparisons, and
@@ -60,6 +61,7 @@ class ComparisonCatalogChart extends StatelessWidget {
             p,
             percent100: false,
             numberLanguage: numberLanguage,
+            valueLabels: ChartPresentationScope.of(context).valueLabels,
           ),
           Visual.stackedBar100 => _buildGroupedOrStacked100(
             p,
@@ -134,23 +136,30 @@ class ComparisonCatalogChart extends StatelessWidget {
 
   Widget _rowLegend(ReportPalette p, List<FieldInfo> fs) {
     if (fs.length <= 1) return const SizedBox.shrink();
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      children: [
-        for (var i = 0; i < fs.length; i++)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 10, height: 10, color: p.seriesAt(i)),
-              const SizedBox(width: 4),
-              Text(
-                fs[i].label,
-                style: TextStyle(fontSize: 11, color: p.textMuted),
+    return Builder(
+      builder: (context) {
+        if (!ChartPresentationScope.of(context).legend) {
+          return const SizedBox.shrink();
+        }
+        return Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            for (var i = 0; i < fs.length; i++)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 10, height: 10, color: p.seriesAt(i)),
+                  const SizedBox(width: 4),
+                  Text(
+                    fs[i].label,
+                    style: TextStyle(fontSize: 11, color: p.textMuted),
+                  ),
+                ],
               ),
-            ],
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -179,6 +188,7 @@ class ComparisonCatalogChart extends StatelessWidget {
     ReportPalette p, {
     required bool percent100,
     required String numberLanguage,
+    bool valueLabels = false,
   }) {
     final maxVal = percent100 ? 100.0 : _maxPositive(measures);
     return Column(
@@ -218,8 +228,38 @@ class ComparisonCatalogChart extends StatelessWidget {
                                                         ).clamp(0.0, maxVal) /
                                                         maxVal)
                                                     .clamp(0.0, 1.0),
-                                            child: Container(
-                                              color: p.seriesAt(i),
+                                            child: Stack(
+                                              clipBehavior: Clip.none,
+                                              children: [
+                                                Positioned.fill(
+                                                  child: Container(
+                                                    color: p.seriesAt(i),
+                                                  ),
+                                                ),
+                                                if (valueLabels)
+                                                  Positioned(
+                                                    top: -16,
+                                                    left: 0,
+                                                    right: 0,
+                                                    child: Text(
+                                                      valueWithUnit(
+                                                        r[measures[i].name],
+                                                        measures[i],
+                                                        language:
+                                                            numberLanguage,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        color: p.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                           ),
                                         ),

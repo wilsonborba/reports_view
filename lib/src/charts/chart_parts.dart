@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Shared pieces of the axis charts.
 class ChartParts {
@@ -59,6 +60,7 @@ class ChartParts {
     double reserved = 44,
     String? axisTitle,
     String? numberLanguage,
+    FieldInfo? field,
   }) => AxisTitles(
     axisNameWidget: axisTitle == null || axisTitle.isEmpty
         ? null
@@ -75,7 +77,9 @@ class ChartParts {
       getTitlesWidget: (v, meta) => SideTitleWidget(
         meta: meta,
         child: Text(
-          compactNumber(v, language: numberLanguage),
+          field != null && field.presentationFormat != 'auto'
+              ? valueText(v, field, language: numberLanguage)
+              : compactNumber(v, language: numberLanguage),
           style: TextStyle(fontSize: 10.5, color: p.textMuted),
         ),
       ),
@@ -205,6 +209,9 @@ class Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!ChartPresentationScope.of(context).legend) {
+      return const SizedBox.shrink();
+    }
     final p = context.palette;
     final list =
         entries ??
