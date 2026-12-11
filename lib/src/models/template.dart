@@ -217,6 +217,32 @@ class TemplateValidator {
       }
     }
 
+    for (final entry in binding.options.entries) {
+      final option = template.options
+          .where((option) => option.optionName == entry.key)
+          .firstOrNull;
+      if (option == null) {
+        return TemplateValidationResult.fail(
+          "Unknown template option '${entry.key}'",
+        );
+      }
+      final value = entry.value;
+      final validType = switch (option.valueType) {
+        'bool' => value == 'true' || value == 'false',
+        'int' => int.tryParse(value) != null,
+        'float' => double.tryParse(value)?.isFinite ?? false,
+        'text' || 'enum' => true,
+        _ => false,
+      };
+      if (!validType ||
+          (option.allowedValues.isNotEmpty &&
+              !option.allowedValues.contains(value))) {
+        return TemplateValidationResult.fail(
+          "Invalid template option '${entry.key}'",
+        );
+      }
+    }
+
     return const TemplateValidationResult.ok();
   }
 }

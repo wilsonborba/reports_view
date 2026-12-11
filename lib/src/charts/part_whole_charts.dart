@@ -6,6 +6,7 @@ import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Renders part-of-a-whole catalog chart types (items 45 to 54) using
 /// [ReportPalette] tokens and accessible [Semantics] summaries (reports#57, C1 to C23).
@@ -53,6 +54,7 @@ class PartWholeCatalogChart extends StatelessWidget {
               value: value,
               visual: visual,
               palette: p,
+              presentation: ChartPresentationScope.of(context),
             ),
             child: const SizedBox.expand(),
           ),
@@ -311,12 +313,14 @@ class _PartWholePainter extends CustomPainter {
   final FieldInfo value;
   final Visual visual;
   final ReportPalette palette;
+  final ChartPresentation presentation;
 
   _PartWholePainter({
     required this.rows,
     required this.value,
     required this.visual,
     required this.palette,
+    this.presentation = const ChartPresentation(),
   });
 
   @override
@@ -470,13 +474,33 @@ class _PartWholePainter extends CustomPainter {
         true,
         Paint()..color = palette.seriesAt(i % ReportPalette.slots),
       );
+      if (presentation.valueLabels && sweep >= math.pi / 60) {
+        final angle = start + sweep / 2;
+        final text = TextPainter(
+          text: TextSpan(
+            text: '${numberText(vals[i] / safeTotal * 100, 1)}%',
+            style: TextStyle(fontSize: 11, color: palette.textPrimary),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(
+          canvas,
+          center +
+              Offset(math.cos(angle), math.sin(angle)) * radius * .7 -
+              Offset(text.width / 2, text.height / 2),
+        );
+        text.dispose();
+      }
       start += sweep;
     }
   }
 
   @override
   bool shouldRepaint(covariant _PartWholePainter old) =>
-      old.rows != rows || old.visual != visual;
+      old.rows != rows ||
+      old.visual != visual ||
+      old.palette != palette ||
+      old.presentation != presentation;
 }
 
 class _TreemapPainter extends CustomPainter {

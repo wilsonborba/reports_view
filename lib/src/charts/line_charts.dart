@@ -5,6 +5,7 @@ import '../themes/report_palette.dart';
 import 'bar_charts.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 import 'motion.dart';
 
 /// Lines over x positions (time or category labels) or a numeric x (curves). A vertical
@@ -38,6 +39,10 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final presentation = ChartPresentationScope.of(context);
+    // A hidden legend must not leave an undiscoverably hidden series.
+    final visibleHidden = presentation.legend ? _hidden : const <String>{};
+    final visibleHighlight = presentation.legend ? _highlight : null;
     final numberLanguage = numberLanguageFor(context);
     final rows = widget.page.rows;
     final measures = widget.measures;
@@ -52,7 +57,7 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
     final bars = [
       for (var m = 0; m < measures.length; m++)
         LineChartBarData(
-          show: !_hidden.contains(measures[m].name),
+          show: !visibleHidden.contains(measures[m].name),
           spots: [
             for (var i = 0; i < rows.length; i++)
               if (measureValue(rows[i][measures[m].name], measures[m]) case final v?)
@@ -62,8 +67,8 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
           ],
           isCurved: numericX,
           curveSmoothness: 0.2,
-          color: colorOf(m).withValues(alpha: dimmed(_highlight != null, _highlight == measures[m].name)),
-          barWidth: _highlight == measures[m].name ? 3 : 2,
+          color: colorOf(m).withValues(alpha: dimmed(visibleHighlight != null, visibleHighlight == measures[m].name)),
+          barWidth: visibleHighlight == measures[m].name ? 3 : 2,
           isStrokeCapRound: true,
           isStrokeJoinRound: true,
           dotData: const FlDotData(show: false),
@@ -76,7 +81,7 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
     final range = widget.range ??
         YRange.of([
           for (final m in measures)
-            if (!_hidden.contains(m.name))
+            if (!visibleHidden.contains(m.name))
               for (final r in rows)
                 ?measureValue(r[m.name], m)
         ]);
@@ -89,9 +94,16 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
             gridData: ChartParts.grid(p),
             borderData: FlBorderData(show: false),
             lineBarsData: bars,
+            showingTooltipIndicators: !presentation.valueLabels ? [] : [
+              for (var m = 0; m < bars.length; m++)
+                if (!visibleHidden.contains(measures[m].name))
+                  for (var i = 0; i < bars[m].spots.length; i++)
+                    if (!bars[m].spots[i].isNull() && (i % (rows.length / 8).ceil().clamp(1, 10000) == 0 || i == rows.length - 1))
+                      ShowingTooltipIndicators([LineBarSpot(bars[m], m, bars[m].spots[i])]),
+            ],
             titlesData: FlTitlesData(
               leftTitles: showAxis
-                  ? ChartParts.leftTitles(p, numberLanguage: numberLanguage)
+                  ? ChartParts.leftTitles(p, numberLanguage: numberLanguage, field: measures.first)
                   : ChartParts.none,
               bottomTitles: numericX
                   ? AxisTitles(
@@ -109,6 +121,7 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
               rightTitles: ChartParts.none,
             ),
             lineTouchData: LineTouchData(
+              handleBuiltInTouches: !presentation.valueLabels,
               getTouchedSpotIndicator: (bar, indexes) => [
                 for (final _ in indexes)
                   TouchedSpotIndicatorData(
@@ -124,6 +137,9 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
                 fitInsideHorizontally: true,
                 fitInsideVertically: true,
                 getTooltipItems: (spots) {
+                  if (presentation.valueLabels) {
+                    return [for (final spot in spots) LineTooltipItem(valueWithUnit(spot.y, measures[spot.barIndex], language: numberLanguage), ChartTooltip.base(p))];
+                  }
                   final sorted = [...spots]..sort((a, b) => a.barIndex.compareTo(b.barIndex));
                   return [
                     for (final s in spots)
@@ -160,14 +176,14 @@ class _SeriesLineChartState extends State<SeriesLineChart> {
           );
         },
       ),
-      if (measures.length > 1) ...[
+      if (measures.length > 1 && presentation.legend) ...[
         const SizedBox(height: 10),
         Legend(
           entries: [for (var m = 0; m < measures.length; m++) LegendItem(measures[m].name, labelWithUnit(measures[m]), colorOf(m), line: true)],
           highlighted: _highlight,
           hidden: _hidden,
           onHover: (k) => setState(() => _highlight = k),
-          onToggle: (k) => setState(() => _hidden.contains(k) ? _hidden.remove(k) : _hidden.add(k)),
+          onToggle: (k) => setState(() => visibleHidden.contains(k) ? _hidden.remove(k) : _hidden.add(k)),
         ),
       ],
     ]);
@@ -214,7 +230,8 @@ class _AlignedChartsState extends State<AlignedCharts> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final each = ((widget.height - 40) / 2).clamp(80.0, 4000.0);
+    final presentation = ChartPresentationScope.of(context);
+    final each = ((widget.height - (presentation.configured ? 48 : 40)) / 2).clamp(presentation.configured ? 40.0 : 80.0, 4000.0);
     Widget title(FieldInfo f) => Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(labelWithUnit(f), style: TextStyle(fontSize: 11.5, color: p.textMuted)),

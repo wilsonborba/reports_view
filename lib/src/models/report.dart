@@ -173,6 +173,10 @@ class FieldInfo {
   final String? denominatorText;
   final String missingMeans;
 
+  /// Renderer-only value format from a validated visual binding. Source field
+  /// types and values remain unchanged; API descriptor parsing does not set it.
+  final String presentationFormat;
+
   const FieldInfo({
     required this.name,
     required this.label,
@@ -183,6 +187,7 @@ class FieldInfo {
     this.denominatorField,
     this.denominatorText,
     this.missingMeans = 'no_data',
+    this.presentationFormat = 'auto',
   });
 
   bool get isDimension => role == 'dimension';
@@ -453,6 +458,7 @@ class DatasetPage {
   final int totalRows;
   final Lineage? lineage;
   final CardVisualBinding? visual;
+
   /// Resolved published template metadata paired with [visual] by the application service.
   final VisualTemplate? visualTemplate;
 
