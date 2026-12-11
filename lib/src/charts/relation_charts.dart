@@ -6,6 +6,7 @@ import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Renders relation & correlation catalog chart types (items 65 to 73) using
 /// real data from [page.rows], [ReportPalette] tokens, and [Semantics]
@@ -197,6 +198,7 @@ class RelationCatalogChart extends StatelessWidget {
               size: Size(constraints.maxWidth, constraints.maxHeight),
               painter: _RelationPainter(
                 palette: p,
+                presentation: ChartPresentationScope.of(context),
                 visual: visual,
                 rows: page.rows,
                 label: label,
@@ -216,6 +218,7 @@ class RelationCatalogChart extends StatelessWidget {
 
 class _RelationPainter extends CustomPainter {
   final ReportPalette palette;
+  final ChartPresentation presentation;
   final Visual visual;
   final List<Map<String, dynamic>> rows;
   final FieldInfo label;
@@ -227,6 +230,7 @@ class _RelationPainter extends CustomPainter {
 
   _RelationPainter({
     required this.palette,
+    this.presentation = const ChartPresentation(),
     required this.visual,
     required this.rows,
     required this.label,
@@ -352,6 +356,19 @@ class _RelationPainter extends CustomPainter {
                             math.max(1.0, maxY.abs())))
                 .clamp(4.0, 18.0)
           : 4.5;
+      if (presentation.valueLabels &&
+          (i % (rows.length / 8).ceil().clamp(1, 10000) == 0 ||
+              i == rows.length - 1)) {
+        _drawText(
+          canvas,
+          '${valueText(xs[i], xMeasure, language: numberLanguage)}, ${valueText(ys[i], yMeasure, language: numberLanguage)}',
+          Offset(
+            px.clamp(plot.left, math.max(plot.left, plot.right - 80)),
+            (py - 16).clamp(plot.top, plot.bottom),
+          ),
+          maxWidth: 80,
+        );
+      }
       canvas.drawCircle(
         Offset(px, py),
         r,

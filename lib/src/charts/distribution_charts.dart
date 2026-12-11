@@ -6,6 +6,7 @@ import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Renders distribution catalog chart types (items 55 to 64) using
 /// [ReportPalette] tokens and accessible [Semantics] summaries (reports#58, C1 to C23).
@@ -49,6 +50,7 @@ class DistributionCatalogChart extends StatelessWidget {
               size: Size(constraints.maxWidth, constraints.maxHeight),
               painter: _DistributionPainter(
                 palette: p,
+                presentation: ChartPresentationScope.of(context),
                 visual: visual,
                 rows: page.rows,
                 label: label,
@@ -66,6 +68,7 @@ class DistributionCatalogChart extends StatelessWidget {
 
 class _DistributionPainter extends CustomPainter {
   final ReportPalette palette;
+  final ChartPresentation presentation;
   final Visual visual;
   final List<Map<String, dynamic>> rows;
   final FieldInfo label;
@@ -75,6 +78,7 @@ class _DistributionPainter extends CustomPainter {
 
   _DistributionPainter({
     required this.palette,
+    this.presentation = const ChartPresentation(),
     required this.visual,
     required this.rows,
     required this.label,
@@ -197,15 +201,26 @@ class _DistributionPainter extends CustomPainter {
         bh,
       );
       canvas.drawRect(rect, fill);
+      if (presentation.valueLabels) {
+        _drawText(
+          canvas,
+          counts[i].toString(),
+          Offset(rect.left, (rect.top - 14).clamp(0.0, size.height)),
+          maxWidth: bw,
+        );
+      }
     }
+    String boundText(double v) => value.presentationFormat != 'auto'
+        ? valueText(v, value, language: numberLanguage)
+        : numberText(v, 1, language: numberLanguage);
     _drawText(
       canvas,
-      numberText(minV, 1, language: numberLanguage),
+      boundText(minV),
       Offset(plot.left, plot.bottom + 4),
     );
     _drawText(
       canvas,
-      numberText(maxV, 1, language: numberLanguage),
+      boundText(maxV),
       Offset(plot.right - 36, plot.bottom + 4),
     );
   }
