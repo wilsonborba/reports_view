@@ -210,14 +210,17 @@ class _DistributionPainter extends CustomPainter {
         );
       }
     }
+    String boundText(double v) => value.presentationFormat != 'auto'
+        ? valueText(v, value, language: numberLanguage)
+        : numberText(v, 1, language: numberLanguage);
     _drawText(
       canvas,
-      valueText(minV, value, language: numberLanguage),
+      boundText(minV),
       Offset(plot.left, plot.bottom + 4),
     );
     _drawText(
       canvas,
-      valueText(maxV, value, language: numberLanguage),
+      boundText(maxV),
       Offset(plot.right - 36, plot.bottom + 4),
     );
   }
