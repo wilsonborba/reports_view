@@ -11,9 +11,8 @@ class ReportsLinkBuilder {
   }) {
     final segments = [
       ...baseUri.pathSegments.where((s) => s.isNotEmpty),
-      'projects',
+      'menu',
       project,
-      'reports',
       report,
     ];
     return baseUri.replace(

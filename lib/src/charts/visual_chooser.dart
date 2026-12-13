@@ -4,6 +4,8 @@ import '../models/template.dart';
 import '../themes/report_palette.dart';
 import 'bar_charts.dart';
 import 'chart_frame.dart';
+import 'chart_parts.dart';
+import 'presentation.dart';
 import 'comparison_charts.dart';
 import 'data_table_view.dart';
 import 'diagram_charts.dart';
@@ -385,7 +387,9 @@ class VisualChooser {
     required bool bodyOnly,
   }) {
     if (visualFromName(template.visual) == Visual.auto) {
-      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      if (bodyOnly) {
+        return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      }
       return ChartFrame(
         page: page,
         mode: mode,
@@ -405,7 +409,9 @@ class VisualChooser {
       page.descriptor,
     );
     if (!validation.isValid) {
-      if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      if (bodyOnly) {
+        return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+      }
       return ChartFrame(
         page: page,
         mode: mode,
@@ -454,7 +460,12 @@ class VisualChooser {
         dimField,
       );
       if (geoError != null) {
-        if (bodyOnly) return _sizeBody(ChartFrame.body(state: ChartFrameState.error), height);
+        if (bodyOnly) {
+          return _sizeBody(
+            ChartFrame.body(state: ChartFrameState.error),
+            height,
+          );
+        }
         return ChartFrame(
           page: page,
           mode: mode,
@@ -470,6 +481,11 @@ class VisualChooser {
         );
       }
     }
+    final presentation = ChartPresentation.fromOptions({
+      for (final option in template.options)
+        option.optionName: option.defaultValue,
+      ...binding.options,
+    });
     final state =
         frameState ??
         (page.rows.isEmpty ? ChartFrameState.empty : ChartFrameState.ready);
@@ -477,7 +493,7 @@ class VisualChooser {
     // validated contract on this renderer-only copy to avoid re-entering template
     // resolution while drawing the selected visual.
     final renderPage = DatasetPage(
-      descriptor: page.descriptor,
+      descriptor: presentation.descriptor(page.descriptor),
       rows: page.rows,
       offset: page.offset,
       limit: page.limit,
@@ -486,7 +502,8 @@ class VisualChooser {
     );
     final chartVisual = visualFromName(template.visual);
     final chartLimit = full ? null : previewLimit(chartVisual);
-    final chartPage = chartLimit != null &&
+    final chartPage =
+        chartLimit != null &&
             renderPage.rows.length > chartLimit &&
             chartVisual != Visual.table &&
             chartVisual != Visual.map
@@ -499,19 +516,192 @@ class VisualChooser {
             lineage: renderPage.lineage,
           )
         : renderPage;
-    final chartBody = state == ChartFrameState.ready || state == ChartFrameState.offline
-        ? bodyOnly
-            ? _build(
-                chartPage,
-                chartVisual,
-                slot,
-                companions: const {},
-                full: full,
-                height: height == null ? null : (height - 48).clamp(80.0, 4000.0),
-                frame: frame ?? 640,
-              )
-            : build(renderPage, slot, full: full, frame: frame)
+    final externalLegend =
+        presentation.configured &&
+        presentation.legend &&
+        (const {
+              Visual.area,
+              Visual.stackedArea,
+              Visual.pie,
+              Visual.combo,
+            }.contains(chartVisual) ||
+            (chartVisual == Visual.line && mappedMeasures.length == 1));
+    final legendSpace = externalLegend ? 42.0 : 0.0;
+    final axisSpace = presentation.xTitle.isEmpty ? 0.0 : 22.0;
+    final plotHeight = height == null
+        ? (full ? 420.0 : 260.0)
+        : (height - 48 - axisSpace - legendSpace).clamp(80.0, 4000.0);
+    // The existing line/stacked widgets include their legend after a fixed
+    // plot. Reserve its responsive two-row height inside the configured frame.
+    final internalLegendSpace =
+        presentation.configured &&
+            presentation.legend &&
+            ((chartVisual == Visual.line && mappedMeasures.length > 1) ||
+                chartVisual == Visual.stackedBar)
+        ? 64.0
+        : 0.0;
+    final rawChart =
+        state == ChartFrameState.ready || state == ChartFrameState.offline
+        ? (bodyOnly ||
+                  presentation.configured ||
+                  presentation.xTitle.isNotEmpty ||
+                  presentation.yTitle.isNotEmpty
+              ? _build(
+                  chartPage,
+                  chartVisual,
+                  slot,
+                  companions: const {},
+                  full: full,
+                  height:
+                      height == null &&
+                          axisSpace == 0 &&
+                          !presentation.configured
+                      ? null
+                      : (plotHeight - internalLegendSpace).clamp(40.0, 4000.0),
+                  frame: frame ?? 640,
+                )
+              : build(renderPage, slot, full: full, frame: frame))
         : const SizedBox.shrink();
+    final plotWithLegend = !externalLegend
+        ? rawChart
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              rawChart,
+              SizedBox(
+                height: legendSpace,
+                child: Builder(
+                  builder: (context) {
+                    final palette = context.palette;
+                    final entries = chartVisual == Visual.pie
+                        ? [
+                            for (
+                              var i = 0;
+                              i < chartPage.rows.length && i < 8;
+                              i++
+                            )
+                              (
+                                ChartParts.xLabel(
+                                  chartPage.rows[i][mappedDimensions.first],
+                                  chartPage.descriptor.field(
+                                    mappedDimensions.first,
+                                  )!,
+                                ),
+                                i,
+                              ),
+                          ]
+                        : [
+                            for (var i = 0; i < mappedMeasures.length; i++)
+                              (
+                                chartPage.descriptor
+                                    .field(mappedMeasures[i])!
+                                    .label,
+                                i,
+                              ),
+                          ];
+                    return SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          for (final entry in entries)
+                            Tooltip(
+                              message: entry.$1,
+                              child: SizedBox(
+                                width: 160,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      color: palette.seriesAt(entry.$2),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        entry.$1,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: palette.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+    final framedChart =
+        presentation.xTitle.isEmpty && presentation.yTitle.isEmpty
+        ? plotWithLegend
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: plotHeight + legendSpace,
+                child: Row(
+                  children: [
+                    if (presentation.yTitle.isNotEmpty)
+                      SizedBox(
+                        width: 22,
+                        child: RotatedBox(
+                          quarterTurns: 3,
+                          child: Text(
+                            presentation.yTitle,
+                            key: const Key('configured-y-axis-title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 10.5),
+                          ),
+                        ),
+                      ),
+                    Expanded(child: plotWithLegend),
+                  ],
+                ),
+              ),
+              if (presentation.xTitle.isNotEmpty)
+                SizedBox(
+                  height: 22,
+                  child: Text(
+                    presentation.xTitle,
+                    key: const Key('configured-x-axis-title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 10.5),
+                  ),
+                ),
+            ],
+          );
+    final chartBody = Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            extensions: [
+              ...theme.extensions.values.where(
+                (extension) => extension is! ReportPalette,
+              ),
+              presentation.palette(context.palette),
+            ],
+          ),
+          child: ChartPresentationScope(
+            value: presentation,
+            child: framedChart,
+          ),
+        );
+      },
+    );
     if (bodyOnly) {
       return _sizeBody(ChartFrame.body(state: state, child: chartBody), height);
     }

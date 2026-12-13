@@ -6,6 +6,7 @@ import '../models/report.dart';
 import '../themes/report_palette.dart';
 import 'chart_parts.dart';
 import 'format.dart';
+import 'presentation.dart';
 
 /// Renders change-over-time catalog chart types (items 25 to 33, 35 to 42)
 /// using [ReportPalette] tokens, non-interpolated null gaps where applicable,
@@ -58,6 +59,7 @@ class TimeCatalogChart extends StatelessWidget {
               measures: measures,
               visual: visual,
               palette: p,
+              presentation: ChartPresentationScope.of(context),
             ),
             child: const SizedBox.expand(),
           ),
@@ -170,6 +172,7 @@ class _TimeSeriesPainter extends CustomPainter {
   final List<FieldInfo> measures;
   final Visual visual;
   final ReportPalette palette;
+  final ChartPresentation presentation;
 
   _TimeSeriesPainter({
     required this.rows,
@@ -177,6 +180,7 @@ class _TimeSeriesPainter extends CustomPainter {
     required this.measures,
     required this.visual,
     required this.palette,
+    this.presentation = const ChartPresentation(),
   });
 
   double _val(int i, FieldInfo f) => measureValue(rows[i][f.name], f) ?? 0.0;
@@ -383,6 +387,27 @@ class _TimeSeriesPainter extends CustomPainter {
           path.lineTo(cx, cy);
           areaPath.lineTo(cx, cy);
         }
+        if (presentation.valueLabels &&
+            measureValue(rows[i][m.name], m) != null &&
+            (i % (n / 8).ceil().clamp(1, 10000) == 0 || i == n - 1)) {
+          final text = TextPainter(
+            text: TextSpan(
+              text: valueWithUnit(rows[i][m.name], m),
+              style: TextStyle(fontSize: 10, color: palette.textPrimary),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            ellipsis: '…',
+          )..layout(maxWidth: 72);
+          text.paint(
+            canvas,
+            Offset(
+              cx.clamp(0.0, math.max(0.0, size.width - text.width)),
+              (cy - 14).clamp(0.0, size.height),
+            ),
+          );
+          text.dispose();
+        }
         if (visual == Visual.annotatedLine ||
             visual == Visual.bumpChart ||
             visual == Visual.cyclePlot) {
@@ -413,5 +438,8 @@ class _TimeSeriesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TimeSeriesPainter old) =>
-      old.rows != rows || old.visual != visual;
+      old.rows != rows ||
+      old.visual != visual ||
+      old.palette != palette ||
+      old.presentation != presentation;
 }

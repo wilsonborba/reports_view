@@ -10,9 +10,11 @@ String numberLanguage = 'en';
 
 /// Runs [body] with the number separators of [lang] (an export in its own language).
 /// A zone value follows the awaits of an async export and never changes the screen.
-T withNumberLanguage<T>(String lang, T Function() body) => runZoned(body, zoneValues: {#numberLanguage: lang});
+T withNumberLanguage<T>(String lang, T Function() body) =>
+    runZoned(body, zoneValues: {#numberLanguage: lang});
 
-String get _language => (Zone.current[#numberLanguage] as String?) ?? numberLanguage;
+String get _language =>
+    (Zone.current[#numberLanguage] as String?) ?? numberLanguage;
 
 /// Host locale for a widget renderer, falling back when localization delegates
 /// are absent (for example, in standalone chart fixtures).
@@ -103,6 +105,16 @@ String measureValueWithUnit(
 /// Display text of a value for its field (type, decimals). Without the unit.
 String valueText(dynamic v, FieldInfo? f, {String? language}) {
   if (v == null) return '';
+  if (v is num && f != null && f.presentationFormat != 'auto') {
+    return switch (f.presentationFormat) {
+      'decimal' => numberText(v, f.decimals ?? 2, language: language),
+      'percent' => '${numberText(v, f.decimals ?? 1, language: language)}%',
+      'percent_fraction' =>
+        '${numberText(v * 100, f.decimals ?? 1, language: language)}%',
+      'compact' => compactNumber(v, language: language),
+      _ => numberText(v, f.decimals ?? 2, language: language),
+    };
+  }
   if (v is num && f != null) {
     switch (f.type) {
       case 'hour':
@@ -133,13 +145,20 @@ String valueText(dynamic v, FieldInfo? f, {String? language}) {
 String valueWithUnit(dynamic v, FieldInfo? f, {String? language}) {
   final text = valueText(v, f, language: language);
   final unit = f?.unit;
-  if (text.isEmpty || unit == null || unit.isEmpty || unit == '%' || unit == 'x' && text.endsWith('x')) return text;
+  if (text.isEmpty ||
+      unit == null ||
+      unit.isEmpty ||
+      unit == '%' ||
+      unit == 'x' && text.endsWith('x')) {
+    return text;
+  }
   if (unit == 'x') return '${text}x';
   return '$text $unit';
 }
 
 /// Field label with its unit in parentheses.
-String labelWithUnit(FieldInfo f) => (f.unit == null || f.unit!.isEmpty) ? f.label : '${f.label} (${f.unit})';
+String labelWithUnit(FieldInfo f) =>
+    (f.unit == null || f.unit!.isEmpty) ? f.label : '${f.label} (${f.unit})';
 
 /// Stored data size: 950 B, 12.3 KB, 45.6 MB, 1.2 GB (1 KB = 1024 B).
 String bytesText(num bytes, {String? language}) {

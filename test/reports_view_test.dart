@@ -71,7 +71,7 @@ void main() {
         builder
             .reportUri(project: 'proj', report: 'rep', lang: 'en')
             .toString(),
-        'https://reports.example.com/v1/projects/proj/reports/rep?lang=en',
+        'https://reports.example.com/v1/menu/proj/rep?lang=en',
       );
       expect(
         builder

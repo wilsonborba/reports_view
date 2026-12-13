@@ -17,6 +17,7 @@ export 'src/geo/natural_earth_boundaries.dart'
         naturalEarthAdmin1,
         naturalEarthAttribution;
 export 'src/charts/motion.dart';
+export 'src/charts/presentation.dart';
 export 'src/charts/sankey_chart.dart';
 export 'src/charts/sankey_layout.dart';
 export 'src/charts/series_colors.dart';
